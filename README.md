@@ -1,90 +1,101 @@
-# Structural and Algorithmic Analysis of Functional Co-occurrence Networks
+# Centrality Engine: Network Analysis from Scratch
 
-This documentation presents a custom implementation and topological analysis of functional networks based on character interactions from the **Game of Thrones** and **Marvel** fictional universes. The analysis focuses on algorithmic efficiency, time complexity evaluation, and the structural characterization of complex networks.
+Which characters hold a fictional universe together? This project answers that question for **Game of Thrones** and **Marvel**, with graph structures and centrality algorithms written in Python without graph libraries such as `networkx` or `igraph`.
 
----
+Developed by **José Romeiro**, **Gustavo Gonçalves** and **Miguel Antão** for the *Algorithm Design and Analysis* course at ISCTE-IUL. The notebook is written in Portuguese.
 
-## 1. Solution Architecture and Data Structures
+## Contents
 
-The solution was built entirely without relying on specialized graph theory libraries (such as `networkx` or `igraph`). Data manipulation and low-level operations rely exclusively on Python standard libraries and primitives:
+- [Networks](#networks)
+- [Implementation](#implementation)
+- [Algorithms and complexity](#algorithms-and-complexity)
+- [Results](#results)
+- [Running times](#running-times)
+- [Running the notebook](#running-the-notebook)
+- [What this project taught](#what-this-project-taught)
 
-* **`csv`**: Efficient reading and parsing of interaction datasets.
-* **`collections.deque`**: Double-ended queue for optimizing Breadth-First Search (BFS) traversals and shortest path algorithms.
-* **`math`**: Supporting mathematical operations and vector normalization.
-* **`time`**: Empirical runtime measurement and profiling.
-* **`matplotlib.pyplot`**: Network visualization and statistical plotting.
+## Networks
 
-### Object-Oriented Modeling
+Each vertex is a character, and each edge connects two characters who appear together. The weight of an edge is the number of times that happens.
 
-1. **`Vertex`**: Represents network nodes (characters), storing unique identifiers and associated attributes.
-2. **`Edge`**: Represents undirected connections between two vertices, including interaction weights (co-occurrence frequency).
-3. **`Graph`**: Core adjacency dictionary structure, providing $\mathcal{O}(1)$ average-time lookup for neighborhood checks.
-4. **`CentralityAnalyzer`**: Encapsulated module executing connectivity algorithms and calculating centrality metrics.
+| Dataset | Vertices | Edges | Connected components | Diameter |
+| :--- | ---: | ---: | ---: | ---: |
+| `got_book1.csv` | 187 | 684 | 1 | 7 |
+| `got_full.csv` | 796 | 2,823 | 1 | 9 |
+| `marvel_small.csv` | 327 | 9,891 | 1 | 3 |
+| `marvel_full.csv` | 6,421 | 167,112 | 4 | 5 |
 
----
+In `marvel_full.csv`, the diameter is measured in the largest component, which has 6,403 characters.
 
-## 2. Algorithms and Time Complexity
+## Implementation
 
-### 2.1. Traversal and Connectivity (BFS)
+| Class | Role |
+| :--- | :--- |
+| `Vertex` | A character |
+| `Edge` | An undirected connection between two characters, with its weight |
+| `Graph` | Stores the network in adjacency dictionaries, so checking whether two characters are connected takes $O(1)$ time on average |
+| `CentralityAnalyzer` | Runs the searches and calculates the centrality metrics |
 
-The **Breadth-First Search (BFS)** algorithm explores the global graph structure, computes shortest distances in unweighted graphs, and identifies connected components.
+External libraries are only used around the algorithms: `pandas` reads the files, `matplotlib` draws the charts and `scipy` fits a line to the measured times.
 
-* **Time Complexity**: $\mathcal{O}(n + m)$, where $n$ is the number of vertices and $m$ is the number of edges.
-* **Application**: Identifying connected components and extracting the **Giant Component** (the largest connected sub-network).
+## Algorithms and complexity
 
-### 2.2. Centrality Metrics
+Here, $n$ is the number of vertices, $m$ is the number of edges and $k$ is the number of iterations.
 
-1. **Degree Centrality**:
-   * Measures direct connections per node.
-   * **Complexity**: $\mathcal{O}(n)$.
+| Algorithm | What it finds | Time |
+| :--- | :--- | :--- |
+| Breadth-first search (BFS) | Shortest paths and connected components | $O(n + m)$ |
+| Diameter | The longest of all shortest paths | $O(n(n + m))$ |
+| Degree centrality | Who has the most direct connections | $O(n)$ |
+| Closeness centrality | Who is closest to everyone else, with one BFS per vertex | $O(n(n + m))$ |
+| Betweenness centrality | Who is on the most shortest paths, with Brandes' algorithm | $O(n(n + m))$ |
+| Eigenvector centrality | Who is connected to other important characters, with power iteration | $O(k(n + m))$ |
 
-2. **Closeness Centrality**:
-   * Evaluates how close a node is to all other nodes based on shortest path distances.
-   * **Complexity**: $\mathcal{O}(n \cdot (n + m))$ using multi-source BFS runs.
+Closeness uses the Wasserman-Faust formula, which also works when the network has several components. All paths are measured in number of edges, without using the weights.
 
-3. **Betweenness Centrality**:
-   * Implements **Brandes' Algorithm**, computing how frequently a node lies on the shortest path between node pairs.
-   * **Complexity**: $\mathcal{O}(n \cdot m)$ for unweighted graphs.
+## Results
 
-4. **Eigenvector Centrality**:
-   * Measures node influence by considering the centrality of direct neighbors via the power iteration method.
+**The most important character depends on the question:**
 
----
+| Metric | Book 1 | All books |
+| :--- | :--- | :--- |
+| Degree | Eddard Stark | Tyrion Lannister |
+| Closeness | Eddard Stark | Tyrion Lannister |
+| Betweenness | Eddard Stark | Jon Snow |
 
-## 3. Empirical Results and Topological Analysis
+- **A bridge is not always close to everyone.** Daenerys Targaryen is 3rd in betweenness in the full network, but is not in the top 10 for closeness. She connects a distant group of characters to the rest.
+- **One character can hold others in the network.** When Eddard Stark is removed from book 1, characters such as Gendry and Howland Reed lose their only connection.
+- **Marvel is larger but more compact.** It has 8 times more characters than Game of Thrones, but a smaller diameter, because heroes such as Captain America and Spider-Man connect many groups.
+- **A few characters have most of the connections.** In both universes, most characters have few connections and a small number have very many, a pattern that is typical of scale-free networks.
 
-Analysis of the *Game of Thrones* network yielded key global connectivity metrics and shortest path trajectories across major characters.
+**Example of a shortest path**, in all books: Bran Stark → Cersei Lannister → Daenerys Targaryen.
 
-### 3.1. Dataset Characterization (*Game of Thrones*)
+## Running times
 
-| Metric / Property | `got_book1.csv` | `got_full.csv` |
-| :--- | :---: | :---: |
-| **Connected Components** | 1 | 1 |
-| **Giant Component Size** | 187 vertices | 796 vertices |
-| **Global Connectivity** | 100% connected | 100% connected |
+Times in seconds. The smaller datasets show the median of 5 runs, and `marvel_full` was run once.
 
-### 3.2. Sample Shortest Paths
+| Dataset | Degree | Eigenvector | Closeness | Betweenness |
+| :--- | ---: | ---: | ---: | ---: |
+| `got_book1` | 0.00001 | 0.002 | 0.034 | 0.044 |
+| `got_full` | 0.00007 | 0.011 | 0.494 | 0.686 |
+| `marvel_small` | 0.00003 | 0.014 | 0.463 | 0.619 |
+| `marvel_full` | 0.001 | 0.293 | 155.9 | 240.2 |
 
-* **Dataset `got_book1.csv`**:
-  $$\text{Bran-Stark} \longrightarrow \text{Eddard-Stark} \longrightarrow \text{Daenerys-Targaryen}$$
-  *(Only 2 hops connect two major narrative storylines in Book 1)*
+The order matches the theory. Closeness and betweenness need one search per vertex, so they become much slower as the network grows. Betweenness is about 1.3 to 1.5 times slower than closeness, because Brandes' algorithm also counts the paths and goes back through them.
 
-* **Dataset `got_full.csv`**:
-  $$\text{Bran-Stark} \longrightarrow \text{Cersei-Lannister} \longrightarrow \text{Daenerys-Targaryen}$$
-  *(Direct connection mediated through the King's Landing core across the entire saga)*
+## Running the notebook
 
----
+```bash
+git clone https://github.com/Romeiro151/Centrality-Engine.git
+cd Centrality-Engine
+pip install jupyter pandas matplotlib scipy
+jupyter notebook Project.ipynb
+```
 
-## 4. Degree Distribution and Scale-Free Network Properties
+The full notebook takes several minutes, mostly because of the largest Marvel network.
 
-Topological analysis indicates that the networks (*Game of Thrones* and *Marvel*) exhibit characteristic properties of **Scale-Free Networks**:
+## What this project taught
 
-1. **Power-Law Distribution**:
-   Most vertices have relatively few direct connections, while a small fraction act as highly connected **hubs**.
-
-2. **Resilience vs. Vulnerability**:
-   * Highly resilient against random node removal.
-   * Highly vulnerable to targeted attacks on major hubs (Top-10 centrality nodes), where removal fragments the giant component into multiple isolated clusters.
-
-3. **Bridges and Intermediaries**:
-   Characters with high **Betweenness Centrality** act as critical structural bridges linking distinct geographic or narrative arcs.
+- How to design a graph structure and build several algorithms on top of it.
+- How to check a theoretical complexity against measured times.
+- That "important" has several meanings in a network, and each metric answers a different question.
